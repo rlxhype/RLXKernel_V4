@@ -8,6 +8,27 @@ on:
 jobs:
   build:
     runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: a20
+            model: SM-A205F
+            defconfig: exynos7885-a20_defconfig
+          - device: a20e
+            model: SM-A202F
+            defconfig: exynos7885-a20e_defconfig
+          - device: a30
+            model: SM-A305F
+            defconfig: exynos7885-a30_defconfig
+          - device: a30s
+            model: SM-A307F
+            defconfig: exynos7885-a30s_defconfig
+          - device: a40
+            model: SM-A405F
+            defconfig: exynos7885-a40_defconfig
+    name: Build ${{ matrix.device }} (${{ matrix.model }})
+
     steps:
       - uses: actions/checkout@v4
 
@@ -28,15 +49,19 @@ jobs:
       - name: Merge (R15 base + V3 BPF + KernelSU-Next + RLX spoof)
         run: bash scripts/merge.sh base v3 kernel
 
+      - name: Enable KernelSU-Next in ${{ matrix.defconfig }}
+        run: |
+          printf '\nCONFIG_KSU=y\nCONFIG_KSU_MANUAL_HOOK=y\n' >> kernel/arch/arm64/configs/${{ matrix.defconfig }}
+
       - name: Clone toolchain (Vortex Clang 14)
         run: git clone --depth=1 https://github.com/vijaymalav564/vortex-clang.git toolchain
 
-      - name: Build kernel
+      - name: Build kernel (${{ matrix.device }})
         working-directory: kernel
         run: |
           export PATH="$GITHUB_WORKSPACE/toolchain/bin:$PATH"
           export ARCH=arm64
-          make O=out ARCH=arm64 ANDROID_MAJOR_VERSION=r rlx_a10_defconfig
+          make O=out ARCH=arm64 ANDROID_MAJOR_VERSION=r ${{ matrix.defconfig }}
           make -j"$(nproc)" O=out ARCH=arm64 ANDROID_MAJOR_VERSION=r \
             CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm \
             OBJDUMP=llvm-objdump STRIP=llvm-strip \
@@ -44,7 +69,7 @@ jobs:
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 
-      - name: Build dtb
+      - name: Build dtb (${{ matrix.device }})
         working-directory: kernel
         run: |
           export PATH="$GITHUB_WORKSPACE/toolchain/bin:$PATH"
@@ -55,18 +80,22 @@ jobs:
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 
-      - name: Package AnyKernel3
+      - name: Package AnyKernel3 (${{ matrix.device }})
+        env:
+          DEVICE: ${{ matrix.device }}
+          MODEL: ${{ matrix.model }}
         run: |
           cp -a kernel/kernel_zip/anykernel ak3
           cp kernel/out/arch/arm64/boot/Image ak3/Image
           cp kernel/out/arch/arm64/boot/dtb.img ak3/dtb.img
-          cp kernel/kernel_zip/dtbo/a10/dtbo.img ak3/dtbo.img
+          cp kernel/kernel_zip/dtbo/${DEVICE}/dtbo.img ak3/dtbo.img
           cp anykernel/anykernel.sh ak3/anykernel.sh
+          sed -i "s/SM-A105F/${MODEL}/g; s/device.name1=a10/device.name1=${DEVICE}/; s/a10dd/${DEVICE}dd/g; s/a10nn/${DEVICE}nn/g" ak3/anykernel.sh
           cd ak3
-          zip -r9 ../RLXKernel_V4_A10.zip META-INF tools anykernel.sh Image dtb.img dtbo.img version
+          zip -r9 ../RLXKernel_V4_${DEVICE}.zip META-INF tools anykernel.sh Image dtb.img dtbo.img version
 
-      - name: Upload artifact
+      - name: Upload artifact (${{ matrix.device }})
         uses: actions/upload-artifact@v4
         with:
-          name: RLXKernel_V4_A10
-          path: RLXKernel_V4_A10.zip
+          name: RLXKernel_V4_${{ matrix.device }}
+          path: RLXKernel_V4_${{ matrix.device }}.zip
