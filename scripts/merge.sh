@@ -86,7 +86,10 @@ sed -i '/sock_reuseport.o/a obj-$(CONFIG_BPF_SYSCALL) += bpf_sk_storage.o' "$OUT
 # 4) A10 defconfig + RLX UTS spoof
 # ---------------------------------------------------------------------------
 cp -a "$HERE/../configs/rlx_a10_defconfig" "$OUT/arch/arm64/configs/rlx_a10_defconfig"
+cp -a "$NEW/fs/sdfat/sdfat.c" "$OUT/fs/sdfat/sdfat.c"
+cp -a "$NEW/fs/sdfat/sdfat.h" "$OUT/fs/sdfat/sdfat.h"
 python3 "$HERE/apply_skb_metadata.py" "$OUT"
+python3 "$HERE/apply_tuning.py" "$OUT"
 python3 "$HERE/apply_support_fixes.py" "$OUT"
 python3 "$HERE/apply_spoof.py" "$OUT"
 

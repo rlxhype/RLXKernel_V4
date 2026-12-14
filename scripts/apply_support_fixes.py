@@ -229,3 +229,43 @@ edit('include/linux/atomic.h',
 	for (;;) { VAL = READ_ONCE((v)->counter); if (c) break; cpu_relax(); } \
 	VAL; })
 #endif''')
+
+
+# 12) XDP netdev ops used by the BPF backport
+edit('include/linux/netdevice.h',
+     'struct net_device_ops {',
+     'struct netdev_bpf;\nstruct xdp_frame;\nstruct bpf_prog;\n\nstruct net_device_ops {')
+edit('include/linux/netdevice.h',
+     '\tint\t\t\t(*ndo_fill_metadata_dst)(struct net_device *dev,',
+     '''\tint\t\t\t(*ndo_bpf)(struct net_device *dev,
+\t\t\t\t\t   struct netdev_bpf *bpf);
+\tint\t\t\t(*ndo_xdp_xmit)(struct net_device *dev,
+\t\t\t\t\t\tint n,
+\t\t\t\t\t\tstruct xdp_frame **frames,
+\t\t\t\t\t\tu32 flags);
+\tvoid\t\t\t(*ndo_xdp_flush)(struct net_device *dev);
+\tint\t\t\t(*ndo_fill_metadata_dst)(struct net_device *dev,''')
+
+
+# 13) SDFAT: accept the time_offset mount option used by Android vold
+edit('fs/sdfat/sdfat.c',
+     '\tOpt_tz_utc,',
+     '\tOpt_tz_utc,\n\tOpt_time_offset,')
+edit('fs/sdfat/sdfat.c',
+     '\t{Opt_tz_utc, "tz=UTC"},',
+     '\t{Opt_tz_utc, "tz=UTC"},\n\t{Opt_time_offset, "time_offset=%d"},')
+edit('fs/sdfat/sdfat.c',
+     '''\t\tcase Opt_tz_utc:
+\t\t\topts->tz_utc = 1;
+\t\t\tbreak;''',
+     '''\t\tcase Opt_tz_utc:
+\t\t\topts->tz_utc = 1;
+\t\t\tbreak;
+\t\tcase Opt_time_offset:
+\t\t\tif (match_int(&args[0], &option))
+\t\t\t\treturn 0;
+\t\t\topts->time_offset = option;
+\t\t\tbreak;''')
+edit('fs/sdfat/sdfat.h',
+     '\tunsigned char tz_utc;',
+     '\tunsigned char tz_utc;\n\tint time_offset;')
