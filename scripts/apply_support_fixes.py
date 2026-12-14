@@ -441,7 +441,8 @@ for _i, _l in enumerate(_lines):
         _lines[_i:_j + 1] = [
             '#define __compiletime_assert(condition, msg, prefix, suffix)\t\t\\',
             '\tdo {\t\t\t\t\t\t\t\\',
-            '\t\t__compiletime_error_fallback(!(condition));\t\\',
+            '\t\tbool __cond = !(condition);\t\t\t\t\\',
+            '\t\t__compiletime_error_fallback(__cond);\t\t\\',
             '\t} while (0)']
         break
 open(_p, 'w').write('\n'.join(_lines))
