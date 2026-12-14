@@ -83,6 +83,13 @@ net/core/filter.c
 net/netfilter/xt_bpf.c
 net/sched/act_bpf.c
 net/sched/cls_bpf.c
+include/linux/btf.h
+include/uapi/linux/btf.h
+include/linux/ptr_ring.h
+include/linux/skmsg.h
+include/linux/tnum.h
+include/net/strparser.h
+include/trace/events/xdp.h
 "
 for f in $BPF_FILES; do
     if [ -f "$NEW/$f" ]; then cp -a "$NEW/$f" "$OUT/$f"; fi
