@@ -90,6 +90,8 @@ include/linux/skmsg.h
 include/linux/tnum.h
 include/net/strparser.h
 include/trace/events/xdp.h
+include/linux/kallsyms.h
+kernel/kallsyms.c
 "
 for f in $BPF_FILES; do
     if [ -f "$NEW/$f" ]; then cp -a "$NEW/$f" "$OUT/$f"; fi
