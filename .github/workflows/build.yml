@@ -1,0 +1,72 @@
+name: RLXKernel_V4
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev \
+            zip unzip cpio rsync python3 \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
+
+      - name: Clone kernel trees
+        run: |
+          git clone --depth=1 -b R15-Next https://github.com/eurekadevelopment/Eureka-Kernel.git base
+          git clone --depth=1 -b EurekaV3 https://github.com/Shaheddan/android_kernel_samsung_exynos7885.git v3
+          echo "BASE=$(git -C base rev-parse HEAD)"
+          echo "V3=$(git -C v3 rev-parse HEAD)"
+
+      - name: Merge (R15 base + V3 BPF + KernelSU-Next + RLX spoof)
+        run: bash scripts/merge.sh base v3 kernel
+
+      - name: Clone toolchain (Vortex Clang 14)
+        run: git clone --depth=1 https://github.com/vijaymalav564/vortex-clang.git toolchain
+
+      - name: Build kernel
+        working-directory: kernel
+        run: |
+          export PATH="$GITHUB_WORKSPACE/toolchain/bin:$PATH"
+          export ARCH=arm64
+          make O=out ARCH=arm64 ANDROID_MAJOR_VERSION=r rlx_a10_defconfig
+          make -j"$(nproc)" O=out ARCH=arm64 ANDROID_MAJOR_VERSION=r \
+            CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm \
+            OBJDUMP=llvm-objdump STRIP=llvm-strip \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+
+      - name: Build dtb
+        working-directory: kernel
+        run: |
+          export PATH="$GITHUB_WORKSPACE/toolchain/bin:$PATH"
+          make O=out ARCH=arm64 ANDROID_MAJOR_VERSION=r dtb.img \
+            CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm \
+            OBJDUMP=llvm-objdump STRIP=llvm-strip \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+
+      - name: Package AnyKernel3
+        run: |
+          cp -a kernel/kernel_zip/anykernel ak3
+          cp kernel/out/arch/arm64/boot/Image ak3/Image
+          cp kernel/out/arch/arm64/boot/dtb.img ak3/dtb.img
+          cp kernel/kernel_zip/dtbo/a10/dtbo.img ak3/dtbo.img
+          cp anykernel/anykernel.sh ak3/anykernel.sh
+          cd ak3
+          zip -r9 ../RLXKernel_V4_A10.zip META-INF tools anykernel.sh Image dtb.img dtbo.img version
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RLXKernel_V4_A10
+          path: RLXKernel_V4_A10.zip
