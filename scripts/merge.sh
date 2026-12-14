@@ -61,6 +61,8 @@ cp -a "$NEW/kernel/bpf" "$OUT/kernel/bpf"
 BPF_FILES="
 arch/arm64/net/bpf_jit.h
 arch/arm64/net/bpf_jit_comp.c
+arch/arm64/include/asm/insn.h
+arch/arm64/kernel/insn.c
 include/linux/bpf-cgroup.h
 include/linux/bpf.h
 include/linux/bpf_trace.h
@@ -96,6 +98,7 @@ sed -i '/sock_reuseport.o/a obj-$(CONFIG_BPF_SYSCALL) += bpf_sk_storage.o' "$OUT
 # 4) A10 defconfig + RLX UTS spoof
 # ---------------------------------------------------------------------------
 cp -a "$HERE/../configs/rlx_a10_defconfig" "$OUT/arch/arm64/configs/rlx_a10_defconfig"
+python3 "$HERE/apply_skb_metadata.py" "$OUT"
 python3 "$HERE/apply_spoof.py" "$OUT"
 
 echo "[*] Merge done: $OUT"
