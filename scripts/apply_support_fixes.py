@@ -417,3 +417,14 @@ edit('include/net/tcp.h',
 edit('include/linux/netdevice.h',
      '#include <net/dsa.h>',
      '#include <net/dsa.h>\n#include <net/xdp.h>')
+
+# 22) tcp_sock fields exposed by the BPF tcp_sock accessor
+_p = f'{root}/include/linux/tcp.h'
+_s = open(_p).read()
+_start = _s.find('struct tcp_sock {')
+_end = _s.find('\n};', _start)
+if _start != -1 and _end != -1 and 'data_segs_in' not in _s[_start:_end]:
+    _add = '\n\tu32\t\tdata_segs_in;\n\tu32\t\tdata_segs_out;\n\tu32\t\trate_delivered;\n\tu32\t\trate_interval_us;'
+    _s = _s[:_end] + _add + _s[_end:]
+    open(_p, 'w').write(_s)
+    print('[*] include/linux/tcp.h: tcp_sock fields added')
