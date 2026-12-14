@@ -401,3 +401,15 @@ edit('include/linux/skbuff.h',
 }
 
 static inline int skb_mac_header_was_set(const struct sk_buff *skb)''')
+
+# 20) TCP skb cb: BPF fields used by the filter.c backport
+edit('include/net/tcp.h',
+     '''\t} header;\t/* For incoming frames\t\t*/
+#ifdef CONFIG_MPTCP''',
+     '''\t} header;\t/* For incoming frames\t\t*/
+\t\tstruct {
+\t\t\t__u32 flags;
+\t\t\tstruct sock *sk_redir;
+\t\t\tvoid *data_end;
+\t\t} bpf;
+#ifdef CONFIG_MPTCP''')
