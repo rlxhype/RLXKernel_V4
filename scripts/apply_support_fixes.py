@@ -358,3 +358,46 @@ static inline bool sk_has_psock(struct sock *sk)''')
 edit('include/uapi/linux/snmp.h',
      '\t__LINUX_MIB_MAX',
      '\tLINUX_MIB_PFMEMALLOCDROP,\n\t__LINUX_MIB_MAX')
+
+# 19) misc helpers used by the BPF/XDP backport
+edit('include/linux/kernel.h',
+     '#define ALIGN(x, a)\t\t__ALIGN_KERNEL((x), (a))',
+     '#define ALIGN(x, a)\t\t__ALIGN_KERNEL((x), (a))\n#define ALIGN_DOWN(x, a)\t__ALIGN_KERNEL((x) - ((a) - 1), (a))')
+edit('include/net/tcp.h',
+     '#define TCP_SKB_CB(__skb)\t((struct tcp_skb_cb *)&((__skb)->cb[0]))',
+     '''#define TCP_SKB_CB(__skb)\t((struct tcp_skb_cb *)&((__skb)->cb[0]))
+
+static inline void bpf_compute_data_end_sk_skb(struct sk_buff *skb)
+{
+	TCP_SKB_CB(skb)->bpf.data_end = skb->data + skb_headlen(skb);
+}''')
+edit('include/linux/if_arp.h',
+     '#endif\t/* _LINUX_IF_ARP_H */',
+     '''static inline bool dev_is_mac_header_xmit(const struct net_device *dev)
+{
+	switch (dev->type) {
+	case ARPHRD_TUNNEL:
+	case ARPHRD_TUNNEL6:
+	case ARPHRD_SIT:
+	case ARPHRD_IPGRE:
+	case ARPHRD_VOID:
+	case ARPHRD_NONE:
+#ifdef ARPHRD_RAWIP
+	case ARPHRD_RAWIP:
+#endif
+	case ARPHRD_PPP:
+		return false;
+	default:
+		return true;
+	}
+}
+
+#endif\t/* _LINUX_IF_ARP_H */''')
+edit('include/linux/skbuff.h',
+     'static inline int skb_mac_header_was_set(const struct sk_buff *skb)',
+     '''static inline u32 skb_mac_header_len(const struct sk_buff *skb)
+{
+	return skb->network_header - skb->mac_header;
+}
+
+static inline int skb_mac_header_was_set(const struct sk_buff *skb)''')

@@ -71,6 +71,8 @@ include/linux/skmsg.h
 include/linux/tnum.h
 include/net/strparser.h
 include/trace/events/xdp.h
+include/net/xdp.h
+net/core/xdp.c
 include/linux/kallsyms.h
 kernel/kallsyms.c
 "
