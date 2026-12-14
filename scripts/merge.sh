@@ -12,39 +12,18 @@ cp -a "$BASE" "$OUT"
 rm -rf "$OUT/.git"
 
 # ---------------------------------------------------------------------------
-# 1) Revert old KernelSU / SUSFS integration: take the clean EurekaV3 file.
-#    (These files contain the old KSU/SUSFS hooks in the R15 base.)
+# 1) KernelSU-Next replaces the old KernelSU driver. The R15 base's existing
+#    hook call sites stay (KSU-Next provides the same ksu_handle_* API).
+#    kernel/reboot.c is the only hook its Kbuild checks for.
 # ---------------------------------------------------------------------------
-OLD_KSU_FILES="
-drivers/input/input.c
-fs/exec.c
-fs/internal.h
-fs/namei.c
-fs/open.c
-fs/proc/base.c
-fs/proc/task_mmu.c
-fs/proc_namespace.c
-fs/read_write.c
-fs/readdir.c
-fs/stat.c
-include/linux/susfs.h
-kernel/sys.c
-mm/shmem.c
-security/selinux/hooks.c
-kernel/reboot.c
-drivers/input/touchscreen/imagis/ist4050/ist40xx.c
-"
-for f in $OLD_KSU_FILES; do
-    if [ -f "$NEW/$f" ]; then cp -a "$NEW/$f" "$OUT/$f"; else rm -f "$OUT/$f"; fi
-done
 rm -rf "$OUT/KernelSU" "$OUT/drivers/kernelsu"
+cp -a "$NEW/kernel/reboot.c" "$OUT/kernel/reboot.c"
 
 # Minimal integration edits on the base Makefiles/Kconfig (keep the base drivers)
 sed -i '/kernelsu/d; /KSU_VERSION_/d' "$OUT/drivers/Makefile"
 printf '\nexport KSU_VERSION_OVERRIDE := 33315\nexport KSU_VERSION_TAG_OVERRIDE := v3.4.0-legacy\nobj-$(CONFIG_KSU) += kernelsu/\n' >> "$OUT/drivers/Makefile"
 sed -i '/kernelsu\/Kconfig/d' "$OUT/drivers/Kconfig"
 printf '\nsource "drivers/kernelsu/Kconfig"\n' >> "$OUT/drivers/Kconfig"
-sed -i '/susfs/d' "$OUT/fs/Makefile"
 
 # ---------------------------------------------------------------------------
 # 2) KernelSU-Next (same layout as EurekaV3: KernelSU-Next/ + drivers/kernelsu symlink)

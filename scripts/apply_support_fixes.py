@@ -14,14 +14,6 @@ def edit(path, old, new, count=1):
     open(p, 'w').write(s)
     print(f'[*] {path}: patched')
 
-# 1) ftruncate prototypes (off_t instead of unsigned long)
-edit('include/linux/syscalls.h',
-     'asmlinkage long sys_ftruncate(unsigned int fd, unsigned long length);',
-     'asmlinkage long sys_ftruncate(unsigned int fd, off_t length);')
-edit('include/linux/compat.h',
-     'asmlinkage long compat_sys_ftruncate(unsigned int, compat_ulong_t);',
-     'asmlinkage long compat_sys_ftruncate(unsigned int, compat_off_t);')
-
 # 2) F_SEAL_FUTURE_WRITE (used by the newer mm/shmem.c)
 edit('include/uapi/linux/fcntl.h',
      '#define F_SEAL_WRITE\t0x0008\t/* prevent writes */',
@@ -198,3 +190,30 @@ edit('mm/shmem.c',
 			 struct kstat *stat)
 {
 	struct inode *inode = dentry->d_inode;''')
+
+
+# 10) vfs_mkobj implementation (needed by kernel/bpf/inode.c)
+edit('fs/namei.c',
+     'EXPORT_SYMBOL(vfs_create);',
+     '''EXPORT_SYMBOL(vfs_create);
+
+int vfs_mkobj(struct dentry *dentry, umode_t mode,
+		int (*f)(struct dentry *, umode_t, void *),
+		void *arg)
+{
+	struct inode *dir = dentry->d_parent->d_inode;
+	int error = may_create(NULL, dir, dentry);
+
+	if (error)
+		return error;
+	mode &= S_IALLUGO;
+	mode |= S_IFREG;
+	error = security_inode_create(dir, dentry, mode);
+	if (error)
+		return error;
+	error = f(dentry, mode, arg);
+	if (!error)
+		fsnotify_create(dir, dentry);
+	return error;
+}
+EXPORT_SYMBOL(vfs_mkobj);''')
