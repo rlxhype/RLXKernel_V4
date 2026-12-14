@@ -130,3 +130,8 @@ edit('include/net/sock.h',
 #ifdef CONFIG_BPF_SYSCALL
 \tstruct bpf_sk_storage __rcu\t*sk_bpf_storage;
 #endif''')
+
+# 7) TCA_BPF_FLAGS_GEN / TCA_BPF_TAG (cls_bpf dump path)
+edit('include/uapi/linux/pkt_cls.h',
+     '\tTCA_BPF_FLAGS,\n\t__TCA_BPF_MAX,',
+     '\tTCA_BPF_FLAGS,\n\tTCA_BPF_FLAGS_GEN,\n\tTCA_BPF_TAG,\n\t__TCA_BPF_MAX,')
