@@ -428,3 +428,96 @@ if _start != -1 and _end != -1 and 'data_segs_in' not in _s[_start:_end]:
     _s = _s[:_end] + _add + _s[_end:]
     open(_p, 'w').write(_s)
     print('[*] include/linux/tcp.h: tcp_sock fields added')
+
+# 23) compiletime_assert: drop the extern-call form. With clang+LTO the dead
+#     call to __compiletime_assert_N survives and fails the vmlinux link.
+_p = f'{root}/include/linux/compiler.h'
+_lines = open(_p).read().split('\n')
+for _i, _l in enumerate(_lines):
+    if _l.startswith('#define __compiletime_assert(condition, msg, prefix, suffix)'):
+        _j = _i
+        while '} while (0)' not in _lines[_j]:
+            _j += 1
+        _lines[_i:_j + 1] = [
+            '#define __compiletime_assert(condition, msg, prefix, suffix)\t\t\\',
+            '\tdo {\t\t\t\t\t\t\t\\',
+            '\t\t__compiletime_error_fallback(!(condition));\t\\',
+            '\t} while (0)']
+        break
+open(_p, 'w').write('\n'.join(_lines))
+print('[*] include/linux/compiler.h: compiletime_assert simplified')
+
+# 24) ignore_fs_panic: defined in the base reboot.c, which merge.sh replaces
+#     with the KernelSU-Next version; restore definition + set-on-restart.
+edit('kernel/reboot.c',
+     'int C_A_D = 1;',
+     'int C_A_D = 1;\nint ignore_fs_panic = 0; /* suppress fs panic on reboot (Samsung) */')
+edit('kernel/reboot.c',
+     '''void kernel_restart_prepare(char *cmd)
+{
+\tblocking_notifier_call_chain(&reboot_notifier_list, SYS_RESTART, cmd);
+\tsystem_state = SYSTEM_RESTART;
+\tusermodehelper_disable();
+\tdevice_shutdown();
+}''',
+     '''void kernel_restart_prepare(char *cmd)
+{
+\tblocking_notifier_call_chain(&reboot_notifier_list, SYS_RESTART, cmd);
+\tsystem_state = SYSTEM_RESTART;
+\tusermodehelper_disable();
+\tignore_fs_panic = 1;
+\tdevice_shutdown();
+}''')
+
+# 25) cgroup_bpf_query wrapper (syscall.c calls it; base cgroup.c only has
+#     the attach/detach wrappers)
+_detach = '''int cgroup_bpf_detach(struct cgroup *cgrp, struct bpf_prog *prog,
+\t\t      enum bpf_attach_type type, u32 flags)
+{
+\tint ret;
+
+\tmutex_lock(&cgroup_mutex);
+\tret = __cgroup_bpf_detach(cgrp, prog, type, flags);
+\tmutex_unlock(&cgroup_mutex);
+\treturn ret;
+}
+#endif /* CONFIG_CGROUP_BPF */'''
+edit('kernel/cgroup.c',
+     _detach,
+     _detach.replace('#endif /* CONFIG_CGROUP_BPF */',
+     '''int cgroup_bpf_query(struct cgroup *cgrp, const union bpf_attr *attr,
+\t\t     union bpf_attr __user *uattr)
+{
+\tint ret;
+
+\tmutex_lock(&cgroup_mutex);
+\tret = __cgroup_bpf_query(cgrp, attr, uattr);
+\tmutex_unlock(&cgroup_mutex);
+\treturn ret;
+}
+#endif /* CONFIG_CGROUP_BPF */'''))
+
+# 26) BPF test-run stubs (net/bpf/test_run.c not ported on this base)
+_tail = '''\tret = fprog->len;
+out:
+\trelease_sock(sk);
+\treturn ret;
+}'''
+edit('net/core/filter.c',
+     _tail,
+     _tail + '''
+
+/* BPF_PROG_TEST_RUN support (net/bpf/test_run.c) is not ported on this base;
+ * returning -EOPNOTSUPP keeps the syscall well-defined for userspace.
+ */
+int bpf_prog_test_run_skb(struct bpf_prog *prog, const union bpf_attr *kattr,
+\t\t\t  union bpf_attr __user *uattr)
+{
+\treturn -EOPNOTSUPP;
+}
+
+int bpf_prog_test_run_xdp(struct bpf_prog *prog, const union bpf_attr *kattr,
+\t\t\t  union bpf_attr __user *uattr)
+{
+\treturn -EOPNOTSUPP;
+}''')
