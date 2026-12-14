@@ -113,3 +113,20 @@ edit('net/ipv4/af_inet.c',
 }
 
 int inet_bind(struct socket *sock, struct sockaddr *uaddr, int addr_len)''')
+
+# 6) hlist_is_singular_node + sk_bpf_storage (BPF sk storage)
+edit('include/linux/list.h',
+     'static inline void hlist_move_list(struct hlist_head *old,',
+     '''static inline int
+hlist_is_singular_node(struct hlist_node *n, struct hlist_head *h)
+{
+\treturn !n->next && n->pprev == &h->first;
+}
+
+static inline void hlist_move_list(struct hlist_head *old,''')
+edit('include/net/sock.h',
+     'void                    (*sk_destruct)(struct sock *sk);',
+     '''void                    (*sk_destruct)(struct sock *sk);
+#ifdef CONFIG_BPF_SYSCALL
+\tstruct bpf_sk_storage __rcu\t*sk_bpf_storage;
+#endif''')
