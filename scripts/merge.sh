@@ -31,6 +31,8 @@ printf '\nsource "drivers/kernelsu/Kconfig"\n' >> "$OUT/drivers/Kconfig"
 rm -rf "$OUT/KernelSU-Next"
 cp -a "$NEW/KernelSU-Next" "$OUT/KernelSU-Next"
 ln -sfn ../KernelSU-Next/kernel "$OUT/drivers/kernelsu"
+# old 4.4 copy_to_iter() takes void *, newer takes const void *
+sed -i 's/copy_to_iter(KERNEL_SU_RC + ksu_rc_pos/copy_to_iter((void *)(KERNEL_SU_RC + ksu_rc_pos)/' "$OUT/KernelSU-Next/kernel/runtime/ksud_integration.c"
 
 # ---------------------------------------------------------------------------
 # 3) BPF backport from EurekaV3 (kernel/bpf + headers + net/core/filter.c ...)

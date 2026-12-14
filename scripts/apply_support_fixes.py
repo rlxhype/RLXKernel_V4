@@ -329,3 +329,32 @@ edit('fs/nsfs.c',
 }
 
 int ns_get_name(char *buf, size_t size, struct task_struct *task,''')
+
+# 16) sg_init_marker (used by skmsg.h)
+edit('include/linux/scatterlist.h',
+     'void sg_init_table(struct scatterlist *, unsigned int);',
+     '''static inline void sg_init_marker(struct scatterlist *sgl,
+				  unsigned int nents)
+{
+#ifdef CONFIG_DEBUG_SG
+	unsigned int i;
+	for (i = 0; i < nents; i++)
+		sgl[i].sg_magic = SG_MAGIC;
+#endif
+	sg_mark_end(&sgl[nents - 1]);
+}
+
+static inline void sg_init_table(struct scatterlist *sgl, unsigned int nents)''')
+
+# 17) tcp_bpf_recvmsg prototype (skmsg.h compares against it)
+edit('include/linux/skmsg.h',
+     'static inline bool sk_has_psock(struct sock *sk)',
+     '''int tcp_bpf_recvmsg(struct sock *sk, struct msghdr *msg, size_t len,
+		    int nonblock, int flags, int *addr_len);
+
+static inline bool sk_has_psock(struct sock *sk)''')
+
+# 18) PFMemallocDrop MIB counter
+edit('include/uapi/linux/snmp.h',
+     '\t__LINUX_MIB_MAX',
+     '\tLINUX_MIB_PFMEMALLOCDROP,\n\t__LINUX_MIB_MAX')
