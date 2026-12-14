@@ -16,10 +16,7 @@ rm -rf "$OUT/.git"
 #    (These files contain the old KSU/SUSFS hooks in the R15 base.)
 # ---------------------------------------------------------------------------
 OLD_KSU_FILES="
-drivers/Kconfig
-drivers/Makefile
 drivers/input/input.c
-fs/Makefile
 fs/exec.c
 fs/internal.h
 fs/namei.c
@@ -39,6 +36,13 @@ for f in $OLD_KSU_FILES; do
     if [ -f "$NEW/$f" ]; then cp -a "$NEW/$f" "$OUT/$f"; else rm -f "$OUT/$f"; fi
 done
 rm -rf "$OUT/KernelSU" "$OUT/drivers/kernelsu"
+
+# Minimal integration edits on the base Makefiles/Kconfig (keep the base drivers)
+sed -i '/kernelsu/d; /KSU_VERSION_/d' "$OUT/drivers/Makefile"
+printf '\nexport KSU_VERSION_OVERRIDE := 33315\nexport KSU_VERSION_TAG_OVERRIDE := v3.4.0-legacy\nobj-$(CONFIG_KSU) += kernelsu/\n' >> "$OUT/drivers/Makefile"
+sed -i '/kernelsu\/Kconfig/d' "$OUT/drivers/Kconfig"
+printf '\nsource "drivers/kernelsu/Kconfig"\n' >> "$OUT/drivers/Kconfig"
+sed -i '/susfs/d' "$OUT/fs/Makefile"
 
 # ---------------------------------------------------------------------------
 # 2) KernelSU-Next (same layout as EurekaV3: KernelSU-Next/ + drivers/kernelsu symlink)
@@ -72,9 +76,6 @@ include/uapi/linux/tc_act/tc_bpf.h
 kernel/trace/bpf_trace.c
 net/core/bpf_sk_storage.c
 net/core/filter.c
-net/core/lwt_bpf.c
-net/core/Makefile
-net/Kconfig
 net/netfilter/xt_bpf.c
 net/sched/act_bpf.c
 net/sched/cls_bpf.c
@@ -82,6 +83,12 @@ net/sched/cls_bpf.c
 for f in $BPF_FILES; do
     if [ -f "$NEW/$f" ]; then cp -a "$NEW/$f" "$OUT/$f"; fi
 done
+
+# net/core/Makefile: only the BPF helper objects (keep the base file otherwise)
+if [ -f "$OUT/net/core/xdp.c" ]; then
+    sed -i '/sock_reuseport.o/a obj-$(CONFIG_XDP_SOCKETS) += xdp.o' "$OUT/net/core/Makefile"
+fi
+sed -i '/sock_reuseport.o/a obj-$(CONFIG_BPF_SYSCALL) += bpf_sk_storage.o' "$OUT/net/core/Makefile"
 
 # ---------------------------------------------------------------------------
 # 4) A10 defconfig + RLX UTS spoof
