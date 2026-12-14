@@ -344,7 +344,7 @@ edit('include/linux/scatterlist.h',
 	sg_mark_end(&sgl[nents - 1]);
 }
 
-static inline void sg_init_table(struct scatterlist *sgl, unsigned int nents)''')
+void sg_init_table(struct scatterlist *, unsigned int);''')
 
 # 17) tcp_bpf_recvmsg prototype (skmsg.h compares against it)
 edit('include/linux/skmsg.h',
