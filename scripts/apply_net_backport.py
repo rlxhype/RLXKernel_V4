@@ -79,10 +79,8 @@ struct ipv6_bpf_stub {
 };
 extern const struct ipv6_bpf_stub *ipv6_bpf_stub __read_mostly;''')
 edit('net/ipv6/af_inet6.c',
-     'MODULE_ALIAS_NETPROTO(PF_INET6);',
-     '''MODULE_ALIAS_NETPROTO(PF_INET6);
-
-static int rlx_inet6_bind(struct sock *sk, struct sockaddr *uaddr, int addr_len,
+     'static int __init inet6_init(void)',
+     '''static int rlx_inet6_bind(struct sock *sk, struct sockaddr *uaddr, int addr_len,
 \t\t\t bool force_bind_address_no_port, bool with_lock)
 {
 \treturn -EOPNOTSUPP;
@@ -92,7 +90,10 @@ static const struct ipv6_bpf_stub ipv6_bpf_stub_impl = {
 \t.inet6_bind = rlx_inet6_bind,
 };
 
-const struct ipv6_bpf_stub *ipv6_bpf_stub __read_mostly = &ipv6_bpf_stub_impl;''')
+static int __init inet6_init(void)''')
+edit('net/ipv6/af_inet6.c',
+     '\tipv6_stub = &ipv6_stub_impl;',
+     '\tipv6_stub = &ipv6_stub_impl;\n\tipv6_bpf_stub = &ipv6_bpf_stub_impl;')
 
 # 5) __inet_bind wrapper (BPF bind4 helper)
 edit('include/net/inet_common.h',
