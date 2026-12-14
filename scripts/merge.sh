@@ -31,6 +31,8 @@ include/linux/susfs.h
 kernel/sys.c
 mm/shmem.c
 security/selinux/hooks.c
+kernel/reboot.c
+drivers/input/touchscreen/imagis/ist4050/ist40xx.c
 "
 for f in $OLD_KSU_FILES; do
     if [ -f "$NEW/$f" ]; then cp -a "$NEW/$f" "$OUT/$f"; else rm -f "$OUT/$f"; fi
