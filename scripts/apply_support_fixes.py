@@ -217,3 +217,15 @@ int vfs_mkobj(struct dentry *dentry, umode_t mode,
 	return error;
 }
 EXPORT_SYMBOL(vfs_mkobj);''')
+
+# 11) atomic_cond_read_relaxed fallback (used by kernel/bpf/helpers.c)
+edit('include/linux/atomic.h',
+     '#define atomic64_cond_read_acquire(v, c)\tsmp_cond_load_acquire(&(v)->counter, (c))',
+     r'''#define atomic64_cond_read_acquire(v, c)	smp_cond_load_acquire(&(v)->counter, (c))
+
+#ifndef atomic_cond_read_relaxed
+#define atomic_cond_read_relaxed(v, c) ({ \
+	typeof((v)->counter) VAL; \
+	for (;;) { VAL = READ_ONCE((v)->counter); if (c) break; cpu_relax(); } \
+	VAL; })
+#endif''')
