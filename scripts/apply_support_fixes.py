@@ -269,3 +269,63 @@ edit('fs/sdfat/sdfat.c',
 edit('fs/sdfat/sdfat.h',
      '\tunsigned char tz_utc;',
      '\tunsigned char tz_utc;\n\tint time_offset;')
+
+# 14) netdev_bpf command/struct used by kernel/bpf/offload.c
+_block = '''enum bpf_netdev_command {
+	XDP_SETUP_PROG,
+	XDP_SETUP_PROG_HW,
+	XDP_QUERY_PROG,
+	BPF_OFFLOAD_VERIFIER_PREP,
+	BPF_OFFLOAD_TRANSLATE,
+	BPF_OFFLOAD_DESTROY,
+	BPF_OFFLOAD_MAP_ALLOC,
+	BPF_OFFLOAD_MAP_FREE,
+};
+
+struct bpf_prog_offload_ops;
+struct bpf_offloaded_map;
+
+struct netdev_bpf {
+	enum bpf_netdev_command command;
+	union {
+		struct {
+			u32 flags;
+			struct bpf_prog *prog;
+		};
+		struct {
+			u8 prog_attached;
+			u32 prog_id;
+		};
+		struct {
+			struct bpf_prog *prog;
+			const struct bpf_prog_offload_ops *ops;
+		} verifier;
+		struct {
+			struct bpf_prog *prog;
+		} offload;
+		struct {
+			struct bpf_offloaded_map *offmap;
+		};
+	};
+};
+
+struct net_device_ops {'''
+edit('include/linux/netdevice.h', 'struct net_device_ops {', _block)
+
+# 15) ns_get_path_cb: stub for BPF offload netns info
+edit('include/linux/proc_ns.h',
+     'extern void *ns_get_path(struct path *path, struct task_struct *task,',
+     '''typedef struct ns_common *ns_get_path_helper_t(void *);
+extern void *ns_get_path_cb(struct path *path, ns_get_path_helper_t ns_get_cb,
+			    void *private_data);
+
+extern void *ns_get_path(struct path *path, struct task_struct *task,''')
+edit('fs/nsfs.c',
+     'int ns_get_name(char *buf, size_t size, struct task_struct *task,',
+     '''void *ns_get_path_cb(struct path *path, ns_get_path_helper_t *ns_get_cb,
+		     void *private_data)
+{
+	return ERR_PTR(-EOPNOTSUPP);
+}
+
+int ns_get_name(char *buf, size_t size, struct task_struct *task,''')
