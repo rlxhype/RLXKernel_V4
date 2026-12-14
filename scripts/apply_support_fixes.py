@@ -240,9 +240,7 @@ edit('include/linux/netdevice.h',
      '''\tint\t\t\t(*ndo_bpf)(struct net_device *dev,
 \t\t\t\t\t   struct netdev_bpf *bpf);
 \tint\t\t\t(*ndo_xdp_xmit)(struct net_device *dev,
-\t\t\t\t\t\tint n,
-\t\t\t\t\t\tstruct xdp_frame **frames,
-\t\t\t\t\t\tu32 flags);
+\t\t\t\t\t\tstruct xdp_buff *xdp);
 \tvoid\t\t\t(*ndo_xdp_flush)(struct net_device *dev);
 \tint\t\t\t(*ndo_fill_metadata_dst)(struct net_device *dev,''')
 
@@ -413,3 +411,9 @@ edit('include/net/tcp.h',
 \t\t\tvoid *data_end;
 \t\t} bpf;
 #ifdef CONFIG_MPTCP''')
+
+
+# 21) XDP header for struct xdp_buff
+edit('include/linux/netdevice.h',
+     '#include <net/dsa.h>',
+     '#include <net/dsa.h>\n#include <net/xdp.h>')
