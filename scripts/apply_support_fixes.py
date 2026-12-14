@@ -110,3 +110,91 @@ static inline struct bpf_raw_event_map *bpf_find_raw_tracepoint(const char *name
 {
 	return NULL;
 }''')
+
+# 7) __close_range (used by the newer fs/open.c)
+edit('include/linux/fdtable.h',
+     'extern int __close_fd(struct files_struct *files,',
+     '''#define CLOSE_RANGE_UNSHARE	(1U << 1)
+#define CLOSE_RANGE_CLOEXEC	(1U << 2)
+
+extern int __close_range(unsigned int fd, unsigned int max_fd,
+			 unsigned int flags);
+extern int __close_fd(struct files_struct *files,''')
+edit('fs/file.c',
+     'EXPORT_SYMBOL(iterate_fd);',
+     '''EXPORT_SYMBOL(iterate_fd);
+
+/**
+ * __close_range() - Close all file descriptors in a given range.
+ */
+int __close_range(unsigned int fd, unsigned int max_fd, unsigned int flags)
+{
+	unsigned int cur_max;
+	struct task_struct *me = current;
+	struct files_struct *cur_fds = me->files, *fds = NULL;
+
+	if (flags & ~(CLOSE_RANGE_UNSHARE | CLOSE_RANGE_CLOEXEC))
+		return -EINVAL;
+
+	if (fd > max_fd)
+		return -EINVAL;
+
+	if ((flags & CLOSE_RANGE_UNSHARE) && atomic_read(&cur_fds->count) > 1) {
+		int ret = 0;
+
+		fds = dup_fd(cur_fds, &ret);
+		if (!fds)
+			return ret;
+		swap(cur_fds, fds);
+	}
+
+	if (flags & CLOSE_RANGE_CLOEXEC) {
+		struct fdtable *fdt;
+
+		spin_lock(&cur_fds->file_lock);
+		fdt = files_fdtable(cur_fds);
+		cur_max = fdt->max_fds - 1;
+		max_fd = min(max_fd, cur_max);
+		if (fd <= max_fd)
+			bitmap_set(fdt->close_on_exec, fd, max_fd - fd + 1);
+		spin_unlock(&cur_fds->file_lock);
+	} else {
+		rcu_read_lock();
+		cur_max = files_fdtable(cur_fds)->max_fds - 1;
+		rcu_read_unlock();
+		max_fd = min(max_fd, cur_max);
+		while (fd <= max_fd) {
+			__close_fd(cur_fds, fd++);
+			cond_resched();
+		}
+	}
+
+	if (fds) {
+		task_lock(me);
+		me->files = cur_fds;
+		task_unlock(me);
+		put_files_struct(fds);
+	}
+
+	return 0;
+}''')
+
+# 8) vfs_mkobj prototype (implementation comes from EurekaV3 fs/namei.c)
+edit('include/linux/fs.h',
+     'extern int vfs_whiteout(struct inode *, struct dentry *);',
+     '''extern int vfs_whiteout(struct inode *, struct dentry *);
+
+int vfs_mkobj(struct dentry *, umode_t,
+		int (*f)(struct dentry *, umode_t, void *),
+		void *);''')
+
+# 9) shmem_getattr: old VFS signature (mount/dentry) instead of the newer path-based one
+edit('mm/shmem.c',
+     '''static int shmem_getattr(const struct path *path, struct kstat *stat,
+			 u32 request_mask, unsigned int query_flags)
+{
+	struct inode *inode = path->dentry->d_inode;''',
+     '''static int shmem_getattr(struct vfsmount *mnt, struct dentry *dentry,
+			 struct kstat *stat)
+{
+	struct inode *inode = dentry->d_inode;''')
