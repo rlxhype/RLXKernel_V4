@@ -108,6 +108,7 @@ sed -i '/sock_reuseport.o/a obj-$(CONFIG_BPF_SYSCALL) += bpf_sk_storage.o' "$OUT
 # ---------------------------------------------------------------------------
 cp -a "$HERE/../configs/rlx_a10_defconfig" "$OUT/arch/arm64/configs/rlx_a10_defconfig"
 python3 "$HERE/apply_skb_metadata.py" "$OUT"
+python3 "$HERE/apply_support_fixes.py" "$OUT"
 python3 "$HERE/apply_spoof.py" "$OUT"
 
 echo "[*] Merge done: $OUT"
