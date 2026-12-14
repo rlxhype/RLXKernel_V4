@@ -93,6 +93,7 @@ cp -a "$HERE/../configs/rlx_a10_defconfig" "$OUT/arch/arm64/configs/rlx_a10_defc
 python3 "$HERE/apply_skb_metadata.py" "$OUT"
 python3 "$HERE/apply_tuning.py" "$OUT"
 python3 "$HERE/apply_support_fixes.py" "$OUT"
+python3 "$HERE/apply_net_backport.py" "$OUT"
 python3 "$HERE/apply_spoof.py" "$OUT"
 
 echo "[*] Merge done: $OUT"
